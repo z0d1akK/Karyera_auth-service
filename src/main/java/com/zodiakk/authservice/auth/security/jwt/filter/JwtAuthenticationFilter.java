@@ -66,7 +66,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String token = authorizationHeader.substring(
                     BEARER_PREFIX.length()
-            );
+            ).trim();
 
             claims = jwtService.parseToken(
                     token,

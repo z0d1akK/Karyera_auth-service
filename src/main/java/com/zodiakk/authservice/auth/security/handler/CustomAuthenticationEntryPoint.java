@@ -22,6 +22,7 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
 
         ApiErrorResponse errorResponse = ApiErrorResponse.builder()
                 .status(HttpStatus.UNAUTHORIZED.value())
+                .code("UNAUTHORIZED")
                 .error(HttpStatus.UNAUTHORIZED.getReasonPhrase())
                 .message(ErrorMessages.UNAUTHORIZED)
                 .timestamp(LocalDateTime.now())

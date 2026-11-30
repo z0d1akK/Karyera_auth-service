@@ -82,6 +82,32 @@ class UserDeletionReconciliationServiceTest {
     }
 
     @Test
+    @DisplayName("does not republish when USER_DELETED was already published")
+    void shouldNotRepublishPublishedDeletion() {
+        User user = stuckUser();
+
+        when(userRepository.findStuckDeletions(
+                eq(AccountDeletionStatus.DELETING),
+                any(OffsetDateTime.class),
+                any(Pageable.class)
+        )).thenReturn(List.of(user));
+        when(outboxEventRepository.existsByAggregateIdAndEventTypeAndStatusIn(
+                AuthTestDataFactory.EMPLOYEE_ID,
+                KafkaEventConstants.USER_DELETED,
+                List.of(OutboxEventStatus.PENDING, OutboxEventStatus.PROCESSING)
+        )).thenReturn(false);
+        when(outboxEventRepository.existsByAggregateIdAndEventTypeAndStatusIn(
+                AuthTestDataFactory.EMPLOYEE_ID,
+                KafkaEventConstants.USER_DELETED,
+                List.of(OutboxEventStatus.PUBLISHED)
+        )).thenReturn(true);
+
+        service.republishStuckDeletions();
+
+        verify(userEventService, never()).recordUserDeleted(any(), any());
+    }
+
+    @Test
     @DisplayName("skips accounts whose deletion event is still in flight")
     void shouldSkipAccountWithInFlightEvent() {
         User user = stuckUser();

@@ -78,6 +78,7 @@ public class GlobalExceptionHandler {
             case InvalidCredentialsException ignored -> "INVALID_CREDENTIALS";
             case InvalidRefreshTokenException ignored -> "INVALID_REFRESH_TOKEN";
             case ExpiredJwtTokenException ignored -> "EXPIRED_JWT_TOKEN";
+            case InvalidJwtTokenException ignored -> "INVALID_JWT_TOKEN";
             default -> "UNAUTHORIZED";
         };
 

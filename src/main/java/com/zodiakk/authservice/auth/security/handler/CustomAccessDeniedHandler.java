@@ -22,6 +22,7 @@ public class CustomAccessDeniedHandler implements AccessDeniedHandler {
 
         ApiErrorResponse errorResponse = ApiErrorResponse.builder()
                 .status(HttpStatus.FORBIDDEN.value())
+                .code("ACCESS_DENIED")
                 .error(HttpStatus.FORBIDDEN.getReasonPhrase())
                 .message(ErrorMessages.ACCESS_DENIED)
                 .timestamp(LocalDateTime.now())

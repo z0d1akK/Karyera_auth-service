@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -114,46 +115,43 @@ class UserDeletionCompletionServiceTest {
         }
 
         @Test
-        @DisplayName("rejects users that are not in DELETING state")
-        void shouldRejectUserNotInDeletingState() {
+        @DisplayName("acks users that are not in DELETING state without deleting credentials")
+        void shouldSkipUserNotInDeletingState() {
             User user = AuthTestDataFactory.user();
 
             when(userRepository.findByIdForUpdate(AuthTestDataFactory.USER_ID)).thenReturn(Optional.of(user));
             when(processedEventRepository.registerIfAbsent(EVENT_ID)).thenReturn(1);
 
-            assertThatThrownBy(() -> service.completeDeletion(EVENT_ID, event()))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("DELETING");
+            assertThatCode(() -> service.completeDeletion(EVENT_ID, event())).doesNotThrowAnyException();
 
+            assertThat(user.getDeletionStatus()).isNotEqualTo(AccountDeletionStatus.DELETED);
             verifyNoInteractions(credentialRepository, refreshTokenRepository);
+            verify(userRepository, never()).flush();
         }
 
         @Test
-        @DisplayName("fails when the user does not exist")
-        void shouldFailWhenUserIsMissing() {
+        @DisplayName("acks when the user does not exist")
+        void shouldSkipWhenUserIsMissing() {
             when(userRepository.findByIdForUpdate(AuthTestDataFactory.USER_ID)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> service.completeDeletion(EVENT_ID, event()))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining(AuthTestDataFactory.USER_ID.toString());
+            assertThatCode(() -> service.completeDeletion(EVENT_ID, event())).doesNotThrowAnyException();
 
-            verifyNoInteractions(processedEventRepository);
+            verifyNoInteractions(processedEventRepository, credentialRepository, refreshTokenRepository);
         }
 
         @Test
-        @DisplayName("rejects events for a different employee")
-        void shouldRejectEmployeeMismatch() {
+        @DisplayName("acks events for a different employee without deleting the account")
+        void shouldSkipEmployeeMismatch() {
             User user = deletingUser();
 
             when(userRepository.findByIdForUpdate(AuthTestDataFactory.USER_ID)).thenReturn(Optional.of(user));
 
-            assertThatThrownBy(() -> service.completeDeletion(
+            assertThatCode(() -> service.completeDeletion(
                     EVENT_ID,
                     new EmployeeAccountUnlinkedEvent(AuthTestDataFactory.USER_ID, AuthTestDataFactory.OTHER_EMPLOYEE_ID)
-            ))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("не совпадает");
+            )).doesNotThrowAnyException();
 
+            assertThat(user.getDeletionStatus()).isEqualTo(AccountDeletionStatus.DELETING);
             verifyNoInteractions(processedEventRepository, credentialRepository, refreshTokenRepository);
         }
 

@@ -64,6 +64,7 @@ public class AuthServiceImpl implements AuthService {
             throw new PasswordChangeRequiredException();
         }
 
+        refreshTokenRepository.revokeAllByUserId(user.getId());
         return generateTokenResponse(credential, user);
     }
 

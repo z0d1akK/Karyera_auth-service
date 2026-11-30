@@ -24,13 +24,15 @@ import com.zodiakk.authservice.user.repository.AdministrationLockRepository;
 import com.zodiakk.authservice.user.repository.UserRepository;
 import com.zodiakk.authservice.user.security.UserAdministrationPolicy;
 import com.zodiakk.authservice.user.service.UserService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Locale;
@@ -40,7 +42,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
 
@@ -62,8 +63,34 @@ public class UserServiceImpl implements UserService {
 
     private final UserEventService userEventService;
 
+    private final TransactionTemplate writeTransaction;
+
+    public UserServiceImpl(
+            UserRepository userRepository,
+            AuthCredentialRepository authCredentialRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            EmployeeIntegrationService employeeIntegrationService,
+            UserAdministrationPolicy administrationPolicy,
+            UserMapper userMapper,
+            PasswordEncoder passwordEncoder,
+            AdministrationLockRepository administrationLockRepository,
+            UserEventService userEventService,
+            PlatformTransactionManager transactionManager
+    ) {
+        this.userRepository = userRepository;
+        this.authCredentialRepository = authCredentialRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.employeeIntegrationService = employeeIntegrationService;
+        this.administrationPolicy = administrationPolicy;
+        this.userMapper = userMapper;
+        this.passwordEncoder = passwordEncoder;
+        this.administrationLockRepository = administrationLockRepository;
+        this.userEventService = userEventService;
+        this.writeTransaction = new TransactionTemplate(transactionManager);
+    }
+
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public UserResponseDto create(CreateUserRequestDto request) {
         Role operatorRole = getCurrentOperatorRole();
         administrationPolicy.checkCreatePermission(operatorRole, request.getRole());
@@ -97,6 +124,14 @@ public class UserServiceImpl implements UserService {
             throw new UserAlreadyExistsException(email);
         }
 
+        return writeTransaction.execute(status -> persistCreatedUser(request, employee, email));
+    }
+
+    private UserResponseDto persistCreatedUser(
+            CreateUserRequestDto request,
+            EmployeeAccountInfoDto employee,
+            String email
+    ) {
         if (request.getRole() == Role.ADMIN) {
             administrationLockRepository.lock();
         }

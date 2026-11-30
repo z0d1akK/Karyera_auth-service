@@ -45,6 +45,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 
 import java.util.List;
 import java.util.Optional;
@@ -86,10 +88,15 @@ class UserServiceImplTest {
     @Mock
     private UserEventService userEventService;
 
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     private UserServiceImpl userService;
 
     @BeforeEach
     void setUp() {
+        TransactionStatus transactionStatus = org.mockito.Mockito.mock(TransactionStatus.class);
+        org.mockito.Mockito.lenient().when(transactionManager.getTransaction(any())).thenReturn(transactionStatus);
         userService = new UserServiceImpl(
                 userRepository,
                 authCredentialRepository,
@@ -99,7 +106,8 @@ class UserServiceImplTest {
                 userMapper,
                 passwordEncoder,
                 administrationLockRepository,
-                userEventService
+                userEventService,
+                transactionManager
         );
     }
 
@@ -343,6 +351,20 @@ class UserServiceImplTest {
                     .isInstanceOf(UserAlreadyExistsException.class);
 
             verify(userEventService, never()).recordUserCreated(any(), any());
+        }
+
+        @Test
+        @DisplayName("does not persist a user when the employee lookup fails")
+        void shouldNotPersistWhenEmployeeLookupFails() {
+            authenticate(Role.HR);
+            when(employeeIntegrationService.getAccountInfo(AuthTestDataFactory.EMPLOYEE_ID))
+                    .thenThrow(new IllegalStateException("employee-service down"));
+
+            assertThatThrownBy(() -> userService.create(AuthTestDataFactory.createUserRequest(Role.EMPLOYEE)))
+                    .isInstanceOf(IllegalStateException.class);
+
+            verify(userRepository, never()).saveAndFlush(any());
+            verify(transactionManager, never()).getTransaction(any());
         }
     }
 

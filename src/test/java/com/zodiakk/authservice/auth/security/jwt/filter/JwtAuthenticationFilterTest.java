@@ -87,6 +87,23 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    @DisplayName("trims the access token after the Bearer prefix")
+    void shouldTrimTokenAfterBearerPrefix() throws Exception {
+        JwtTokenClaims claims = AuthTestDataFactory.claims();
+        when(jwtService.parseToken(AuthTestDataFactory.ACCESS_TOKEN, JwtTokenType.ACCESS)).thenReturn(claims);
+
+        JwtAuthenticationFilter filter = filter();
+        MockHttpServletRequest request = request("/api/v1/users");
+        request.addHeader("Authorization", "Bearer  " + AuthTestDataFactory.ACCESS_TOKEN + "  ");
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertThat(chain.getRequest()).isNotNull();
+        verify(jwtService).parseToken(AuthTestDataFactory.ACCESS_TOKEN, JwtTokenType.ACCESS);
+    }
+
+    @Test
     @DisplayName("delegates non-bearer Authorization headers to the exception resolver")
     void shouldRejectNonBearerHeader() throws Exception {
         when(handlerExceptionResolver.resolveException(any(), any(), any(), any(InvalidJwtTokenException.class)))

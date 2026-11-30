@@ -61,7 +61,21 @@ public class UserDeletionReconciliationService {
                             IN_FLIGHT_STATUSES
                     );
 
-            if (alreadyInFlight) {
+            boolean alreadyPublished = outboxEventRepository
+                    .existsByAggregateIdAndEventTypeAndStatusIn(
+                            user.getEmployeeId(),
+                            KafkaEventConstants.USER_DELETED,
+                            List.of(OutboxEventStatus.PUBLISHED)
+                    );
+
+            if (alreadyInFlight || alreadyPublished) {
+                if (alreadyPublished) {
+                    log.warn(
+                            "Skip republish, USER_DELETED already published: userId={}, employeeId={}",
+                            user.getId(),
+                            user.getEmployeeId()
+                    );
+                }
                 continue;
             }
 

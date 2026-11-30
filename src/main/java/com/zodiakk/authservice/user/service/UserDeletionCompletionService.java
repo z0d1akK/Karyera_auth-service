@@ -9,12 +9,14 @@ import com.zodiakk.authservice.user.entity.AccountDeletionStatus;
 import com.zodiakk.authservice.user.entity.User;
 import com.zodiakk.authservice.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserDeletionCompletionService {
@@ -34,15 +36,20 @@ public class UserDeletionCompletionService {
         Objects.requireNonNull(event.userId(), "userId is required");
         Objects.requireNonNull(event.employeeId(), "employeeId is required");
 
-        User user = userRepository.findByIdForUpdate(event.userId())
-                .orElseThrow(() -> new IllegalStateException(
-                        ErrorMessages.USER_NOT_FOUND.formatted(event.userId())
-                ));
+        User user = userRepository.findByIdForUpdate(event.userId()).orElse(null);
 
-        if (!user.getEmployeeId().equals(event.employeeId())) {
-            throw new IllegalStateException(
+        if (user == null) {
+            log.warn("Skip deletion completion, user {} is already absent", event.userId());
+            return;
+        }
+
+        if (!Objects.equals(user.getEmployeeId(), event.employeeId())) {
+            log.warn(
+                    "Skip deletion completion, employee id mismatch for user {}: {}",
+                    event.userId(),
                     ErrorMessages.EMPLOYEE_ID_MISMATCH.formatted(event.userId())
             );
+            return;
         }
 
         int registered = processedEventRepository.registerIfAbsent(eventId);
@@ -56,9 +63,12 @@ public class UserDeletionCompletionService {
         }
 
         if (user.getDeletionStatus() != AccountDeletionStatus.DELETING) {
-            throw new IllegalStateException(
-                    ErrorMessages.USER_NOT_IN_DELETING_STATE.formatted(user.getId())
+            log.warn(
+                    "Skip deletion completion, user {} is not DELETING ({})",
+                    user.getId(),
+                    user.getDeletionStatus()
             );
+            return;
         }
 
         refreshTokenRepository.deleteAllByUserId(user.getId());

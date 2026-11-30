@@ -114,6 +114,7 @@ class AuthServiceImplTest {
             assertThat(savedToken.getExpiresAt()).isEqualTo(
                     refreshTokenClaims.expiresAt().atOffset(ZoneOffset.UTC)
             );
+            verify(refreshTokenRepository).revokeAllByUserId(AuthTestDataFactory.USER_ID);
         }
 
         @Test

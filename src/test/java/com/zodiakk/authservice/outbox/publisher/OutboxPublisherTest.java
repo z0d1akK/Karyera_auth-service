@@ -74,13 +74,13 @@ class OutboxPublisherTest {
         void shouldPublishEvent() {
             OutboxEvent event = event(1);
             when(claimService.claimBatch()).thenReturn(List.of(event));
-            when(kafkaTemplate.send(TOPIC, AGGREGATE_ID.toString(), event.getPayload()))
+            when(kafkaTemplate.send(TOPIC, EVENT_ID.toString(), event.getPayload()))
                     .thenReturn(completed());
             when(claimService.markPublished(EVENT_ID, 1)).thenReturn(true);
 
             publisher.publishPendingEvents();
 
-            verify(kafkaTemplate).send(TOPIC, AGGREGATE_ID.toString(), event.getPayload());
+            verify(kafkaTemplate).send(TOPIC, EVENT_ID.toString(), event.getPayload());
             verify(claimService).markPublished(EVENT_ID, 1);
             verify(claimService, never()).markFailed(any(), anyInt());
         }
@@ -90,7 +90,7 @@ class OutboxPublisherTest {
         void shouldMarkFailedWhenSendFails() {
             OutboxEvent event = event(2);
             when(claimService.claimBatch()).thenReturn(List.of(event));
-            when(kafkaTemplate.send(TOPIC, AGGREGATE_ID.toString(), event.getPayload()))
+            when(kafkaTemplate.send(TOPIC, EVENT_ID.toString(), event.getPayload()))
                     .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker down")));
             when(claimService.markFailed(EVENT_ID, 2)).thenReturn(true);
 
@@ -105,7 +105,7 @@ class OutboxPublisherTest {
         void shouldMarkFailedWhenSendThrows() {
             OutboxEvent event = event(3);
             when(claimService.claimBatch()).thenReturn(List.of(event));
-            when(kafkaTemplate.send(TOPIC, AGGREGATE_ID.toString(), event.getPayload()))
+            when(kafkaTemplate.send(TOPIC, EVENT_ID.toString(), event.getPayload()))
                     .thenThrow(new IllegalStateException("producer closed"));
             when(claimService.markFailed(EVENT_ID, 3)).thenReturn(true);
 
@@ -119,7 +119,7 @@ class OutboxPublisherTest {
         void shouldSwallowMarkPublishedFailure() {
             OutboxEvent event = event(4);
             when(claimService.claimBatch()).thenReturn(List.of(event));
-            when(kafkaTemplate.send(TOPIC, AGGREGATE_ID.toString(), event.getPayload()))
+            when(kafkaTemplate.send(TOPIC, EVENT_ID.toString(), event.getPayload()))
                     .thenReturn(completed());
             when(claimService.markPublished(EVENT_ID, 4)).thenThrow(new IllegalStateException("db down"));
 
@@ -131,7 +131,7 @@ class OutboxPublisherTest {
         void shouldHandleExpiredClaim() {
             OutboxEvent event = event(5);
             when(claimService.claimBatch()).thenReturn(List.of(event));
-            when(kafkaTemplate.send(TOPIC, AGGREGATE_ID.toString(), event.getPayload()))
+            when(kafkaTemplate.send(TOPIC, EVENT_ID.toString(), event.getPayload()))
                     .thenReturn(completed());
             when(claimService.markPublished(EVENT_ID, 5)).thenReturn(false);
 
@@ -144,7 +144,7 @@ class OutboxPublisherTest {
         void shouldSwallowMarkFailedFailure() {
             OutboxEvent event = event(6);
             when(claimService.claimBatch()).thenReturn(List.of(event));
-            when(kafkaTemplate.send(TOPIC, AGGREGATE_ID.toString(), event.getPayload()))
+            when(kafkaTemplate.send(TOPIC, EVENT_ID.toString(), event.getPayload()))
                     .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker down")));
             when(claimService.markFailed(EVENT_ID, 6)).thenThrow(new IllegalStateException("db down"));
 
@@ -174,8 +174,8 @@ class OutboxPublisherTest {
 
             publisher.publishPendingEvents();
 
-            verify(kafkaTemplate).send(TOPIC, first.getAggregateId().toString(), first.getPayload());
-            verify(kafkaTemplate).send(TOPIC, second.getAggregateId().toString(), second.getPayload());
+            verify(kafkaTemplate).send(TOPIC, first.getId().toString(), first.getPayload());
+            verify(kafkaTemplate).send(TOPIC, second.getId().toString(), second.getPayload());
         }
     }
 

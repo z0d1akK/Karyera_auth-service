@@ -21,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Employee account event consumer")
@@ -117,8 +118,8 @@ class EmployeeAccountEventConsumerIntegrationTest extends AbstractIntegrationTes
         }
 
         @Test
-        @DisplayName("fails when the user does not exist")
-        void shouldFailForUnknownUser() {
+        @DisplayName("acks when the user does not exist")
+        void shouldAckUnknownUser() {
             UUID employeeId = UUID.randomUUID();
             String message = objectMapper.writeValueAsString(new OutboxEventEnvelope(
                     UUID.randomUUID(),
@@ -128,18 +129,20 @@ class EmployeeAccountEventConsumerIntegrationTest extends AbstractIntegrationTes
                     objectMapper.valueToTree(new EmployeeAccountUnlinkedEvent(UUID.randomUUID(), employeeId))
             ));
 
-            assertThatThrownBy(() -> consumer.consume(message))
-                    .isInstanceOf(IllegalStateException.class);
+            assertThatCode(() -> consumer.consume(message)).doesNotThrowAnyException();
         }
 
         @Test
-        @DisplayName("fails when the employee id does not match")
-        void shouldFailOnEmployeeMismatch() {
+        @DisplayName("acks an employee id mismatch and leaves the account DELETING")
+        void shouldAckEmployeeMismatch() {
             UUID employeeId = UUID.randomUUID();
             User user = persistDeletingUser(employeeId);
 
-            assertThatThrownBy(() -> consumer.consume(message(UUID.randomUUID(), user, UUID.randomUUID())))
-                    .isInstanceOf(IllegalStateException.class);
+            assertThatCode(() -> consumer.consume(message(UUID.randomUUID(), user, UUID.randomUUID())))
+                    .doesNotThrowAnyException();
+
+            User stored = userRepository.findById(user.getId()).orElseThrow();
+            assertThat(stored.getDeletionStatus()).isEqualTo(AccountDeletionStatus.DELETING);
         }
     }
 
